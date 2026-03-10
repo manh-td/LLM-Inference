@@ -1,0 +1,50 @@
+services:
+  python-project:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - .:/app
+    stdin_open: true
+    tty: true
+    networks:
+      - model_network
+    depends_on:
+      - model
+
+  model:
+    image: vllm/vllm-openai:latest
+    container_name: model_container
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    environment:
+      - CUDA_VISIBLE_DEVICES=0
+      - HF_HOME=/app/models
+    ipc: host
+    command:
+      [
+        "--model", "deepseek-ai/DeepSeek-Coder-V2-Lite-Instruct",
+        "--port", "8000",
+        "--tensor_parallel_size=1",
+        "--seed", "42"
+      ]
+    networks:
+      - model_network
+    volumes:
+      - model_cache:/app/models
+    ports:
+      - "8000:8000"
+
+networks:
+  model_network:
+    name: vea_model_network
+    driver: bridge
+
+volumes:
+  model_cache:
+    name: vea_model_cache
